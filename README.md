@@ -107,6 +107,8 @@ The easiest way to deploy this project is using GitHub Actions, which runs compl
 
 The workflow runs every Monday and Thursday at midnight UTC. Use one scheduler per database to avoid duplicate runs.
 
+For a project that exposes only a dedicated keep-alive schema, set a repository variable such as `SUPABASE_SCHEMA_DB_1` to the schema name. A manual run verifies that the API rejects requests for `public` and writes without the keep-alive token. The workflow uses `public` by default.
+
 #### Customizing the Schedule
 
 Edit `.github/workflows/keep-alive.yml` and modify the cron expression:

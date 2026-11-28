@@ -46,6 +46,8 @@ jobs:
         run: |
           python - <<'PY'
           import os
+          from postgrest.exceptions import APIError
+          from supabase import ClientOptions, create_client
           from main import main
 
           config = {
@@ -54,10 +56,29 @@ jobs:
               "supabase_key_env": "SUPABASE_KEY",
               "keep_alive_token_env": "SUPABASE_KEEP_ALIVE_TOKEN",
               "table_name": "supabase_inactive_fix_keep_alive",
+              "schema": os.environ["SUPABASE_SCHEMA"],
           }
+
+          def require_rejection(request, expected_code):
+              try:
+                  request.execute()
+              except APIError as error:
+                  if error.code == expected_code:
+                      return
+              raise SystemExit(f"Data API scope check expected {expected_code}.")
+
+          if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and config["schema"] != "public":
+              key = os.environ["SUPABASE_KEY"]
+              public = create_client(config["supabase_url"], key)
+              scoped = create_client(config["supabase_url"], key, options=ClientOptions(schema=config["schema"]))
+              require_rejection(public.table(config["table_name"]).select("id").limit(0), "PGRST106")
+              require_rejection(scoped.table(config["table_name"]).insert({"name": "deniedtest"}), "42501")
+              print("Verified public-schema requests and writes without a keep-alive token are denied.")
+
           raise SystemExit(0 if main([config]) else 1)
           PY
         env:
           SUPABASE_URL: ${{ secrets[format('SUPABASE_URL_{0}', matrix.target)] }}
           SUPABASE_KEY: ${{ secrets[format('SUPABASE_KEY_{0}', matrix.target)] }}
           SUPABASE_KEEP_ALIVE_TOKEN: ${{ secrets[format('SUPABASE_KEEP_ALIVE_TOKEN_{0}', matrix.target)] }}
+          SUPABASE_SCHEMA: ${{ vars[format('SUPABASE_SCHEMA_{0}', matrix.target)] || 'public' }}

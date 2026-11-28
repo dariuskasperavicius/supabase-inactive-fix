@@ -60,7 +60,9 @@ def main(configs=None):
         logging.info(f"Processing database: {name}")
 
         # Initialize Supabase client for this configuration
-        supabase_client = SupabaseClient(url, key, table_name, keep_alive_token=token)
+        supabase_client = SupabaseClient(
+            url, key, table_name, keep_alive_token=token, schema=config.get('schema', 'public')
+        )
 
         # Generate a random string
         random_name = generate_secure_random_string(10)
