@@ -67,13 +67,15 @@ jobs:
                       return
               raise SystemExit(f"Data API scope check expected {expected_code}.")
 
-          if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and config["schema"] != "public":
+          if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
               key = os.environ["SUPABASE_KEY"]
-              public = create_client(config["supabase_url"], key)
               scoped = create_client(config["supabase_url"], key, options=ClientOptions(schema=config["schema"]))
-              require_rejection(public.table(config["table_name"]).select("id").limit(0), "PGRST106")
               require_rejection(scoped.table(config["table_name"]).insert({"name": "deniedtest"}), "42501")
-              print("Verified public-schema requests and writes without a keep-alive token are denied.")
+              print("Verified writes without a keep-alive token are denied.")
+              if config["schema"] != "public":
+                  public = create_client(config["supabase_url"], key)
+                  require_rejection(public.table(config["table_name"]).select("id").limit(0), "PGRST106")
+                  print("Verified requests for the public schema are denied.")
 
           raise SystemExit(0 if main([config]) else 1)
           PY
