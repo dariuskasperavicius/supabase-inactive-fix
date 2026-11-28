@@ -1,14 +1,15 @@
 # services/supabase_service.py
 
-from supabase import create_client, Client
+from supabase import create_client, Client, ClientOptions
 
 
 class SupabaseClient:
-    def __init__(self, url, key, table_name):
+    def __init__(self, url, key, table_name, *, keep_alive_token=None):
         if not url or not key:
             raise ValueError("Supabase URL and Key must be provided.")
 
-        self.client: Client = create_client(url, key)
+        options = ClientOptions(headers={'x-keep-alive-token': keep_alive_token}) if keep_alive_token else None
+        self.client: Client = create_client(url, key, options=options)
         self.table_name = table_name
 
     def insert_random_name(self, random_name):

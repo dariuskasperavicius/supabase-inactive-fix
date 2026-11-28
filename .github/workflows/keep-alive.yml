@@ -12,19 +12,29 @@ on:
   # Allow manual triggering from the Actions tab
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   keep-alive:
     runs-on: ubuntu-latest
-    # Only run if the ENABLE_GITHUB_ACTIONS variable is set to 'true'
-    # This prevents the workflow from running unintentionally
-    if: vars.ENABLE_GITHUB_ACTIONS == 'true'
+    if: vars.ENABLE_GITHUB_ACTIONS == 'true' && vars.SUPABASE_KEEP_ALIVE_TARGETS != ''
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(vars.SUPABASE_KEEP_ALIVE_TARGETS || '[]') }}
+    concurrency:
+      group: supabase-keep-alive-${{ matrix.target }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
           cache: 'pip'
@@ -33,14 +43,21 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run keep-alive script
-        run: python main.py
+        run: |
+          python - <<'PY'
+          import os
+          from main import main
+
+          config = {
+              "name": "Keep-alive database",
+              "supabase_url": os.environ["SUPABASE_URL"],
+              "supabase_key_env": "SUPABASE_KEY",
+              "keep_alive_token_env": "SUPABASE_KEEP_ALIVE_TOKEN",
+              "table_name": "supabase_inactive_fix_keep_alive",
+          }
+          raise SystemExit(0 if main([config]) else 1)
+          PY
         env:
-          # Add your Supabase keys as GitHub Secrets
-          # Go to: Settings > Secrets and variables > Actions > New repository secret
-          # Create secrets matching the env var names in your config.json
-          SUPABASE_KEY_1: ${{ secrets.SUPABASE_KEY_1 }}
-          SUPABASE_KEY_2: ${{ secrets.SUPABASE_KEY_2 }}
-          SUPABASE_KEY_3: ${{ secrets.SUPABASE_KEY_3 }}
-          SUPABASE_KEY_4: ${{ secrets.SUPABASE_KEY_4 }}
-          SUPABASE_KEY_5: ${{ secrets.SUPABASE_KEY_5 }}
-          # Add more as needed for your databases
+          SUPABASE_URL: ${{ secrets[format('SUPABASE_URL_{0}', matrix.target)] }}
+          SUPABASE_KEY: ${{ secrets[format('SUPABASE_KEY_{0}', matrix.target)] }}
+          SUPABASE_KEEP_ALIVE_TOKEN: ${{ secrets[format('SUPABASE_KEEP_ALIVE_TOKEN_{0}', matrix.target)] }}

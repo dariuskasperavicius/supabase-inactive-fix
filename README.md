@@ -97,57 +97,15 @@ The easiest way to deploy this project is using GitHub Actions, which runs compl
 
 1. **Fork this repository** to your GitHub account.
 
-2. **Create your `config.json`** file:
-   - Copy `config.example.json` to `config.json`
-   - Update with your Supabase project URLs and table names
-   - Use `supabase_key_env` (not `supabase_key`) to reference environment variables
+2. **Create a dedicated keep-alive table** named `public.supabase_inactive_fix_keep_alive` in each project with the `id` and `name` columns shown below. Enable Row Level Security and restrict SELECT, INSERT and DELETE to requests whose `x-keep-alive-token` header matches the project's token. Store a SHA-256 digest of the token in the policy.
 
-   ```json
-   [
-     {
-       "name": "MyProject",
-       "supabase_url": "https://your-project-id.supabase.co",
-       "supabase_key_env": "SUPABASE_KEY_1",
-       "table_name": "keep-alive"
-     }
-   ]
-   ```
+3. **Add repository secrets** for each target. For example, for target `DB_1`, add `SUPABASE_URL_DB_1`, `SUPABASE_KEY_DB_1` (the publishable key), and `SUPABASE_KEEP_ALIVE_TOKEN_DB_1` (the token matching the table's policy).
 
-3. **Commit and push your `config.json`** to your forked repository.
+4. **Set repository variables** under Settings → Secrets and variables → Actions. Set `SUPABASE_KEEP_ALIVE_TARGETS` to a JSON array of target IDs such as `["DB_1","DB_2"]`. Set `ENABLE_GITHUB_ACTIONS` to `true`.
 
-4. **Set up GitHub Secrets and Variables**:
-   - Go to your forked repository on GitHub
-   - Navigate to **Settings** > **Secrets and variables** > **Actions**
+5. **Enable and test the workflow.** In the Actions tab, enable workflows if prompted. Select **Supabase Keep-Alive** and choose **Run workflow**. Verify that a job succeeds for every configured target.
 
-   **First, enable the workflow (Variables tab):**
-   - Click the **Variables** tab
-   - Click **New repository variable**
-   - Name: `ENABLE_GITHUB_ACTIONS`
-   - Value: `true`
-
-   **Then, add your API keys (Secrets tab):**
-   - Click the **Secrets** tab
-   - Click **New repository secret**
-   - Add secrets for each database (matching the env var names in your `config.json`):
-     - Name: `SUPABASE_KEY_1`
-     - Value: Your Supabase API key
-   - Repeat for all your databases (`SUPABASE_KEY_2`, `SUPABASE_KEY_3`, etc.)
-
-5. **Enable GitHub Actions**:
-   - Go to the **Actions** tab in your forked repository
-   - Click "I understand my workflows, go ahead and enable them"
-
-6. **Test the workflow**:
-   - In the Actions tab, select "Supabase Keep-Alive"
-   - Click "Run workflow" to test it manually
-   - Check the logs to ensure everything works
-
-**That's it!** The workflow will automatically run every Monday and Thursday at midnight UTC, keeping your Supabase databases active.
-
-> **📝 Note for Existing Users:** If you're currently using a local cron job and pull this update, the GitHub Actions workflow will NOT run automatically. It only activates when you explicitly set the `ENABLE_GITHUB_ACTIONS` variable to `true`. You can:
-> - **Keep using your cron job**: Do nothing, the workflow stays disabled
-> - **Switch to GitHub Actions**: Follow the setup steps above and disable your cron job
-> - **Use both** (not recommended): Enable both, but adjust schedules to avoid conflicts
+The workflow runs every Monday and Thursday at midnight UTC. Use one scheduler per database to avoid duplicate runs.
 
 #### Customizing the Schedule
 

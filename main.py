@@ -17,17 +17,17 @@ logging.basicConfig(
     datefmt='%Y-%m-%d %H:%M:%S'
 )
 
-def main():
-    # Load configurations from config.json
-    try:
-        with open('config.json', 'r') as config_file:
-            configs = json.load(config_file)
-    except FileNotFoundError:
-        logging.error("Configuration file 'config.json' not found.")
-        return
-    except json.JSONDecodeError as e:
-        logging.error(f"Error parsing 'config.json': {e}")
-        return
+def main(configs=None):
+    if configs is None:
+        try:
+            with open('config.json', 'r') as config_file:
+                configs = json.load(config_file)
+        except FileNotFoundError:
+            logging.error("Configuration file 'config.json' not found.")
+            return False
+        except json.JSONDecodeError as e:
+            logging.error(f"Error parsing 'config.json': {e}")
+            return False
 
     all_successful = True  # Flag to track overall success
 
@@ -41,14 +41,16 @@ def main():
         url = config.get('supabase_url')
         key = config.get('supabase_key')
         table_name = config.get('table_name', 'KeepAlive')
+        token_env_var = config.get('keep_alive_token_env')
+        token = os.getenv(token_env_var) if token_env_var else None
 
         # If using environment variables for keys
         key_env_var = config.get('supabase_key_env')
         if key_env_var:
             key = os.getenv(key_env_var)
 
-        if not url or not key:
-            logging.error(f"Supabase URL or Key missing for '{name}'. Skipping.")
+        if not url or not key or (token_env_var and not token):
+            logging.error(f"Supabase URL or credential missing for '{name}'. Skipping.")
             all_successful = False
             if log_failed_databases:
                 failed_databases.append(name)
@@ -57,7 +59,7 @@ def main():
         logging.info(f"Processing database: {name}")
 
         # Initialize Supabase client for this configuration
-        supabase_client = SupabaseClient(url, key, table_name)
+        supabase_client = SupabaseClient(url, key, table_name, keep_alive_token=token)
 
         # Generate a random string
         random_name = generate_secure_random_string(10)
@@ -128,6 +130,8 @@ def main():
             else:
                 logging.info("  Delete Success: N/A")
 
+    return all_successful
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(0 if main() else 1)
