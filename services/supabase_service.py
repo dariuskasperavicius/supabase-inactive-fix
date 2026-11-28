@@ -12,6 +12,11 @@ class SupabaseClient:
         self.client: Client = create_client(url, key, options=options)
         self.table_name = table_name
 
+    def log_failure(self, operation, error):
+        code = getattr(error, 'code', None)
+        detail = code if isinstance(code, str) and code.isalnum() and len(code) <= 12 else type(error).__name__
+        print(f"Error {operation} in '{self.table_name}': {detail}")
+
     def insert_random_name(self, random_name):
         data = {'name': random_name}
         try:
@@ -19,7 +24,7 @@ class SupabaseClient:
             print(f"Inserted data into '{self.table_name}': {response.data}")
             return True
         except Exception as e:
-            print(f"Error inserting data into '{self.table_name}': {e}")
+            self.log_failure('inserting data', e)
             return False
 
     def get_table_count(self):
@@ -31,7 +36,7 @@ class SupabaseClient:
                 print(f"Could not retrieve count from '{self.table_name}'.")
                 return None
         except Exception as e:
-            print(f"Error counting data in '{self.table_name}': {e}")
+            self.log_failure('counting data', e)
             return None
 
     def delete_random_entry(self):
@@ -56,5 +61,5 @@ class SupabaseClient:
                 print(f"No data retrieved from '{self.table_name}'.")
                 return False
         except Exception as e:
-            print(f"Error deleting data from '{self.table_name}': {e}")
+            self.log_failure('deleting data', e)
             return False
